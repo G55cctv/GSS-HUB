@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GSS HUB - Sistem Absensi & Tracking Real-Time</title>
+  
+  <!-- Leaflet CSS for maps -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" 
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  
+  <!-- Application CSS -->
+  <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+  <!-- TOAST CONTAINER FOR NOTIFICATIONS -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ================= AUTHENTICATION PORTAL ================= -->
+  <div class="auth-container" id="authPortal">
+    <div class="auth-card">
+      <div class="auth-logo">
+        <img src="logo.jpg" alt="GSS HUB Logo" class="logo-img">
+        <h2 class="logo-text">GSS <span>HUB</span></h2>
+        <span class="auth-subtitle">Portal Kehadiran Lapangan & Kantor</span>
+      </div>
+      
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="loginEmail">Email atau Username</label>
+          <div class="form-input-wrapper">
+            <i data-lucide="user"></i>
+            <input type="text" id="loginEmail" class="form-input" placeholder="Masukkan email/username" required>
+          </div>
+        </div>
+        
+        <div class="form-group">
+          <label for="loginPassword">Kata Sandi</label>
+          <div class="form-input-wrapper">
+            <i data-lucide="lock"></i>
+            <input type="password" id="loginPassword" class="form-input" placeholder="••••••••" required>
+          </div>
+        </div>
+        
+        <button type="submit" class="btn-primary">
+          Masuk <i data-lucide="arrow-right"></i>
+        </button>
+      </form>
+      
+      <div class="demo-accounts">
+        <h4 class="demo-title">Akun Uji Coba Quick-Access</h4>
+        <div class="demo-grid">
+          <button class="btn-demo" onclick="fillQuickLogin('admin')">
+            <span>Admin</span>
+            <span>Ahmad Dahlan</span>
+          </button>
+          <button class="btn-demo" onclick="fillQuickLogin('manager')">
+            <span>Manager</span>
+            <span>Budi Santoso</span>
+          </button>
+          <button class="btn-demo" onclick="fillQuickLogin('karyawan')">
+            <span>Karyawan</span>
+            <span>Chandra Wijaya</span>
+          </button>
+          <button class="btn-demo" onclick="fillQuickLogin('magang')">
+            <span>Magang/PKL</span>
+            <span>Dina Larasati</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN CORE APP SHELL ================= -->
+  <div class="app-shell" id="appShell" style="display: none;">
+    
+    <!-- SIDE NAVIGATION MENU -->
+    <aside class="app-sidebar" id="appSidebar">
+      <div class="sidebar-brand">
+        <img src="logo.jpg" alt="GSS HUB Logo" class="sidebar-logo">
+        <h2 class="sidebar-brand-text">GSS <span>HUB</span></h2>
+      </div>
+      
+      <div class="sidebar-profile">
+        <img id="userAvatar" src="" alt="User Avatar" class="profile-avatar">
+        <div class="profile-info">
+          <h4 id="userName" class="profile-name">User Name</h4>
+          <div class="profile-role">
+            <span id="userRoleBadge" class="role-badge">Karyawan</span>
+          </div>
+        </div>
+      </div>
+      
+      <nav class="sidebar-menu">
+        <a class="menu-item active" onclick="switchTab('dashboard')" id="nav-dashboard">
+          <i data-lucide="layout-dashboard"></i> Dasbor Utama
+        </a>
+        <a class="menu-item" onclick="switchTab('attendance')" id="nav-attendance">
+          <i data-lucide="camera"></i> Presensi Harian
+        </a>
+        <a class="menu-item" onclick="switchTab('tracking')" id="nav-tracking" data-roles="Admin,Manager">
+          <i data-lucide="map-pin"></i> Peta Live
+        </a>
+        <a class="menu-item" onclick="switchTab('users')" id="nav-users" data-roles="Admin">
+          <i data-lucide="users-round"></i> Staf & Akun
+        </a>
+        <a class="menu-item" onclick="switchTab('reports')" id="nav-reports" data-roles="Admin,Manager,Karyawan,Magang/PKL">
+          <i data-lucide="file-spreadsheet"></i> Rekap Laporan
+        </a>
+        <a class="menu-item" onclick="switchTab('settings')" id="nav-settings" data-roles="Admin">
+          <i data-lucide="settings"></i> Pengaturan
+        </a>
+      </nav>
+      
+      <div class="sidebar-footer">
+        <button class="btn-logout" onclick="handleLogout()">
+          <i data-lucide="log-out"></i> Keluar
+        </button>
+      </div>
+    </aside>
+
+    <!-- CONTENT DISPLAY CONTAINER -->
+    <main class="app-main">
+      
+      <!-- TOP STATUS HEADER -->
+      <header class="app-header">
+        <div class="header-title-area">
+          <button class="btn-toggle-sidebar" onclick="toggleSidebar()">
+            <i data-lucide="menu"></i>
+          </button>
+          <h2 class="header-title" id="pageTitle">Dasbor Utama</h2>
+        </div>
+        
+        <div class="header-actions">
+          <div class="header-clock" id="headerClock">
+            <i data-lucide="clock"></i> <span id="clockTime">00:00:00 WIB</span>
+          </div>
+          
+          <!-- In-App Notification Center -->
+          <div class="notif-bell-container">
+            <button class="btn-notif" onclick="toggleNotifDropdown()">
+              <i data-lucide="bell"></i>
+              <span class="notif-badge" id="notifCount" style="display: none;">0</span>
+            </button>
+            
+            <div class="notif-dropdown" id="notifDropdown">
+              <div class="notif-dropdown-header">
+                <h4>Notifikasi Aktivitas</h4>
+                <button class="notif-clear-btn" onclick="clearNotifications()">Bersihkan</button>
+              </div>
+              <div class="notif-dropdown-list" id="notifList">
+                <!-- Notifications populated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- VIEW PANELS -->
+      <div class="app-content">
+
+        <!-- 1. DASHBOARD TAB VIEW -->
+        <section class="page-tab active" id="tab-dashboard">
+          <!-- Stats Summary Tiles -->
+          <div class="stats-grid" id="statsGrid">
+            <!-- Dynamic stats populated based on role -->
+          </div>
+
+          <div class="dashboard-layout">
+            <!-- Left Side: Core Interactive Element -->
+            <div class="dashboard-left">
+              
+              <!-- ADMIN/MANAGER: Mini Interactive Live Map -->
+              <div class="card" id="dashLiveMapCard" style="display: none;">
+                <div class="card-header">
+                  <h3 class="card-title"><i data-lucide="map"></i> Pemantauan Peta Lapangan</h3>
+                  <button class="btn-secondary btn-sm" onclick="switchTab('tracking')">Peta Lengkap <i data-lucide="arrow-up-right"></i></button>
+                </div>
+                <div class="map-container" id="dashLiveMap" style="height: 300px;"></div>
+              </div>
+
+              <!-- EMPLOYEE: Personal Clock-in Fast Access Card -->
+              <div class="card" id="dashClockCard" style="display: none;">
+                <div class="card-header">
+                  <h3 class="card-title"><i data-lucide="calendar-days"></i> Presensi Hari Ini</h3>
+                </div>
+                <div class="clock-widget">
+                  <div class="clock-timer" id="widgetClock">08:00 AM</div>
+                  <div class="clock-date" id="widgetDate">Senin, 13 Juli 2026</div>
+                  <button class="btn-clock-action" id="widgetClockBtn" onclick="openCameraModal()">
+                    <i data-lucide="fingerprint"></i>
+                    <span id="widgetClockBtnText">Absen Masuk</span>
+                  </button>
+                  <div class="clock-status-info" id="widgetStatusInfo">
+                    Status saat ini: <span id="widgetStatusLabel">Belum Hadir</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- GENERAL: Attendance Table Grid (Recent Logs) -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title"><i data-lucide="history"></i> Aktivitas Log Presensi Terbaru</h3>
+                  <button class="btn-secondary btn-sm" onclick="switchTab('reports')">Lihat Semua</button>
+                </div>
+                <div class="table-wrapper">
+                  <table class="custom-table">
+                    <thead>
+                      <tr>
+                        <th>Staf</th>
+                        <th>Tanggal</th>
+                        <th>Jam Masuk</th>
+                        <th>Jam Pulang</th>
+                        <th>Durasi Kerja</th>
+                        <th>Status</th>
+                        <th>Foto</th>
+                      </tr>
+                    </thead>
+                    <tbody id="recentLogsTable">
+                      <!-- Filled by JS -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+            </div>
+
+            <!-- Right Side: Secondary Info Widgets (Role Specific) -->
+            <div class="dashboard-right">
+              
+              <!-- EMPLOYEE: Bonus Progress Dashboard -->
+              <div class="card" id="dashBonusCard" style="display: none;">
+                <div class="card-header">
+                  <h3 class="card-title"><i data-lucide="award"></i> Target Bonus Kehadiran Bulanan</h3>
+                </div>
+                <div class="bonus-container">
+                  <div style="display: flex; justify-content: space-between; font-size: 13px;">
+                    <span>Kemajuan Kehadiran</span>
+                    <strong id="bonusProgressText">16 / 20 Hari</strong>
+                  </div>
+                  <div class="bonus-progress-track">
+                    <div class="bonus-progress-bar" id="bonusProgressBar"></div>
+                  </div>
+                  <div class="bonus-milestones">
+                    <span>0 Hari</span>
+                    <span>10 Hari</span>
+                    <span>20 Hari (Bonus Penuh)</span>
+                  </div>
+                  <div class="bonus-details-box">
+                    <strong>Pencapaian:</strong> Capai 20 hari kehadiran berturut-turut tanpa terlambat untuk mendapatkan insentif tambahan sebesar <strong>Rp 500.000</strong>.
+                  </div>
+                </div>
+              </div>
+
+              <!-- GENERAL: Notification Activity Center Panel -->
+              <div class="card">
+                <div class="card-header">
+                  <h3 class="card-title"><i data-lucide="activity"></i> Aktivitas Sistem & Pengumuman</h3>
+                </div>
+                <div id="activityFeedPanel" style="display: flex; flex-direction: column; gap: 12px; max-height: 350px; overflow-y: auto;">
+                  <!-- Loaded by JS -->
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. ATTENDANCE TAB VIEW (Presensi Harian) -->
+        <section class="page-tab" id="tab-attendance">
+          <div style="max-width: 700px; margin: 0 auto;">
+            
+            <div class="card">
+              <div class="card-header" style="justify-content: center;">
+                <h3 class="card-title" style="font-size: 18px;"><i data-lucide="fingerprint"></i> Panel Absensi Mandiri</h3>
+              </div>
+              <div class="clock-widget">
+                <div class="clock-timer" id="attClock">08:00 AM</div>
+                <div class="clock-date" id="attDate">Senin, 13 Juli 2026</div>
+                
+                <div style="display: flex; gap: 15px; margin-bottom: 25px;">
+                  <button class="btn-primary" id="attClockInBtn" onclick="openCameraModal('in')" style="padding: 15px 25px;">
+                    <i data-lucide="log-in"></i> Absen Masuk
+                  </button>
+                  <button class="btn-primary" id="attClockOutBtn" onclick="openCameraModal('out')" style="padding: 15px 25px; background: linear-gradient(135deg, #475569 0%, #334155 100%);">
+                    <i data-lucide="log-out"></i> Absen Pulang / Lembur
+                  </button>
+                </div>
+                
+                <div class="clock-status-info" id="attStatusInfo" style="margin-top: 5px;">
+                  Status Hari Ini: <span id="attStatusLabel">Belum Hadir</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Employee Permission/Leave submission panel -->
+            <div class="card" id="leaveApplicationCard" data-roles="Karyawan,Magang/PKL">
+              <div class="card-header">
+                <h3 class="card-title"><i data-lucide="file-text"></i> Form Pengajuan Izin / Sakit</h3>
+              </div>
+              <form id="leaveForm" onsubmit="handleLeaveSubmission(event)">
+                <div class="form-group">
+                  <label for="leaveType">Jenis Pengajuan</label>
+                  <select id="leaveType" class="form-input" style="padding-left: 14px;" required>
+                    <option value="">-- Pilih Jenis Pengajuan --</option>
+                    <option value="Sakit">Sakit (Memerlukan Keterangan)</option>
+                    <option value="Izin">Izin (Hal Penting / Mendesak)</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="leaveNotes">Keterangan Alasan</label>
+                  <textarea id="leaveNotes" class="form-input" rows="3" style="padding-left: 14px; font-family: inherit;" placeholder="Tuliskan keterangan lengkap..." required></textarea>
+                </div>
+                <button type="submit" class="btn-primary">Kirim Permohonan Izin</button>
+              </form>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- 3. LIVE TRACKING TAB VIEW (Peta Live) -->
+        <section class="page-tab" id="tab-tracking">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i data-lucide="map-pin"></i> Live Geolocation Tracking Pemantauan Lapangan</h3>
+              <div class="card-actions">
+                <span class="status-badge hadir" style="padding: 6px 12px;">
+                  <span class="tracking-ping-dot" style="width: 8px; height: 8px; border-radius: 50%; background: #10b981; display: inline-block; animation: pulseGlow 1.5s infinite; margin-right: 6px;"></span>
+                  Tracking Aktif
+                </span>
+              </div>
+            </div>
+            
+            <div style="position: relative;">
+              <div class="map-container" id="liveTrackingMap"></div>
+              
+              <!-- Interactive Location Simulation Controller -->
+              <div class="map-overlay-card" style="top: 15px; bottom: auto; right: 15px; left: auto; max-width: 280px;">
+                <div class="map-overlay-title">Simulasi Pergerakan Staf</div>
+                <div class="map-overlay-detail" style="margin-bottom: 8px;">
+                  Menggerakkan koordinat staf lapangan di background secara berkala untuk keperluan demonstrasi dasbor.
+                </div>
+                <button class="btn-primary btn-sm" id="btnSimulateMovement" onclick="toggleTrackingSimulation()" style="width: 100%;">
+                  <i data-lucide="play"></i> Mulai Simulasi
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. USERS MANAGEMENT TAB VIEW -->
+        <section class="page-tab" id="tab-users">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i data-lucide="users"></i> Manajemen Data & Kredensial Staf</h3>
+              <button class="btn-primary btn-sm" onclick="openUserModal()">
+                <i data-lucide="plus"></i> Tambah User Baru
+              </button>
+            </div>
+            <div class="table-wrapper">
+              <table class="custom-table">
+                <thead>
+                  <tr>
+                    <th>Foto</th>
+                    <th>Nama Lengkap</th>
+                    <th>Email</th>
+                    <th>Username</th>
+                    <th>Divisi</th>
+                    <th>Hak Akses (Role)</th>
+                    <th>Kontak</th>
+                    <th>Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="usersTableBody">
+                  <!-- JS filled -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. REKAP LAPORAN TAB VIEW (Reports & Monthly Export) -->
+        <section class="page-tab" id="tab-reports">
+          
+          <!-- Filtration and Compilation Settings -->
+          <div class="card" style="padding: 20px;">
+            <div class="user-form-grid" style="grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));">
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Filter Staf</label>
+                <select id="reportUserFilter" class="form-input" style="padding-left: 14px;" onchange="renderReportsTable()">
+                  <!-- Dynamically populated -->
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0;">
+                <label>Filter Status Kehadiran</label>
+                <select id="reportStatusFilter" class="form-input" style="padding-left: 14px;" onchange="renderReportsTable()">
+                  <option value="ALL">Semua Kehadiran</option>
+                  <option value="Hadir">Hadir Tepat Waktu</option>
+                  <option value="Lambat">Terlambat</option>
+                  <option value="Izin">Izin / Sakit</option>
+                  <option value="Alpa">Mangkir / Alpa</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom: 0; display: flex; align-items: flex-end; gap: 10px;">
+                <button class="btn-primary" onclick="exportToExcel()" style="flex: 1;">
+                  <i data-lucide="download"></i> Excel Report
+                </button>
+                <button class="btn-secondary" onclick="exportToPDF()" style="flex: 1; padding: 12px;">
+                  <i data-lucide="printer"></i> PDF Report
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Report Compilation Table -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i data-lucide="clipboard-list"></i> Pratinjau Tabel Laporan Kehadiran Bulanan</h3>
+            </div>
+            <div class="table-wrapper">
+              <table class="custom-table" id="reportPrintArea">
+                <thead>
+                  <tr>
+                    <th>Staf (Role)</th>
+                    <th>Tanggal</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Pulang</th>
+                    <th>Durasi Kerja (Jam)</th>
+                    <th>Lembur (Jam)</th>
+                    <th>Status</th>
+                    <th>Verifikasi Selfie (Watermarked)</th>
+                  </tr>
+                </thead>
+                <tbody id="reportsTableBody">
+                  <!-- JS filled -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </section>
+
+        <!-- 6. SETTINGS TAB VIEW -->
+        <section class="page-tab" id="tab-settings">
+          <div style="max-width: 700px; margin: 0 auto;">
+            
+            <div class="card">
+              <div class="card-header">
+                <h3 class="card-title"><i data-lucide="sliders"></i> Pengaturan Parameter Sistem GSS HUB</h3>
+              </div>
+              <form id="settingsForm" onsubmit="saveCompanySettings(event)">
+                <div class="form-group">
+                  <label for="setOfficeName">Nama Kantor / Cabang</label>
+                  <input type="text" id="setOfficeName" class="form-input" style="padding-left: 14px;" required>
+                </div>
+                
+                <div class="user-form-grid">
+                  <div class="form-group">
+                    <label for="setWorkStart">Jam Masuk (Mulai Bekerja)</label>
+                    <input type="time" id="setWorkStart" class="form-input" style="padding-left: 14px;" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="setWorkEnd">Jam Pulang (Normal)</label>
+                    <input type="time" id="setWorkEnd" class="form-input" style="padding-left: 14px;" required>
+                  </div>
+                </div>
+
+                <div class="user-form-grid">
+                  <div class="form-group">
+                    <label for="setFenceRadius">Radius Geofence Presensi (Meter)</label>
+                    <input type="number" id="setFenceRadius" class="form-input" style="padding-left: 14px;" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="setOtBonus">Bonus Lembur per Jam (IDR)</label>
+                    <input type="number" id="setOtBonus" class="form-input" style="padding-left: 14px;" required>
+                  </div>
+                </div>
+
+                <div class="user-form-grid">
+                  <div class="form-group">
+                    <label for="setOfficeLat">Koordinat Kantor - Lintang (Latitude)</label>
+                    <input type="number" step="any" id="setOfficeLat" class="form-input" style="padding-left: 14px;" required>
+                  </div>
+                  <div class="form-group">
+                    <label for="setOfficeLng">Koordinat Kantor - Bujur (Longitude)</label>
+                    <input type="number" step="any" id="setOfficeLng" class="form-input" style="padding-left: 14px;" required>
+                  </div>
+                </div>
+                
+                <div style="display: flex; justify-content: flex-end; margin-top: 15px;">
+                  <button type="submit" class="btn-primary" style="width: auto; padding: 12px 30px;">
+                    Simpan Parameter Sistem
+                  </button>
+                </div>
+              </form>
+            </div>
+
+          </div>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- ================= OVERLAY MODALS ================= -->
+
+  <!-- 1. CAMERA PORTAL MODAL -->
+  <div class="camera-modal" id="cameraModal">
+    <div class="camera-box">
+      <div class="camera-header">
+        <h3 id="cameraModalTitle">Kamera Validasi Presensi</h3>
+        <button class="btn-secondary btn-sm" onclick="closeCameraModal()">Batal</button>
+      </div>
+      <div class="camera-viewport">
+        <!-- Live webcam feed -->
+        <video id="webcamVideo" class="camera-stream" autoplay playsinline></video>
+        
+        <!-- Live Watermark Overlay Visual -->
+        <div class="camera-overlay-watermark">
+          <div class="camera-overlay-gps" id="liveWatermarkGps">GPS: Mengambil data...</div>
+          <div id="liveWatermarkTime">TIME: --:--:-- WIB</div>
+          <div id="liveWatermarkDate">DATE: Senin, 13 Juli 2026</div>
+        </div>
+
+        <!-- MOCK FALLBACK CAMERA SIMULATOR (If no media device available/denied) -->
+        <div class="camera-fallback-msg" id="cameraFallback">
+          <i data-lucide="video-off" style="font-size: 40px; color: var(--danger); margin-bottom: 12px; display: inline-block;"></i>
+          <h4>Akses Kamera Terhambat</h4>
+          <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 15px;">
+            Akses ke perangkat keras dinonaktifkan atau tidak didukung di lingkungan ini.
+          </p>
+          <div style="background-color: var(--bg-primary); padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border-color); text-align: left;">
+            <label style="font-size: 11px; color: var(--primary); font-weight: bold; display: block; margin-bottom: 5px;">
+              PILIH DEMO SELFI / MOCK CAMERA
+            </label>
+            <select id="mockSelfieSelect" class="form-input" style="padding: 6px; font-size: 11px; height: 32px;" onchange="updateMockCameraPreview()">
+              <option value="worker1">Selfie Staf Lapangan (Pria)</option>
+              <option value="worker2">Selfie Staf Lapangan (Wanita)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      
+      <div class="camera-actions">
+        <button class="btn-capture" id="btnShutter" onclick="captureSelfie()">
+          <i data-lucide="camera"></i>
+        </button>
+        <button class="btn-close-camera" onclick="closeCameraModal()">
+          Batal
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. USER FORM MODAL -->
+  <div class="modal-overlay" id="userModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3 id="userModalTitle">Tambah Akun Karyawan Baru</h3>
+        <button class="btn-secondary btn-sm" onclick="closeUserModal()">Tutup</button>
+      </div>
+      <form id="userForm" onsubmit="handleUserSubmit(event)">
+        <input type="hidden" id="userIdField">
+        <div class="modal-body">
+          <div class="user-form-grid">
+            <div class="form-group">
+              <label for="userFormName">Nama Lengkap</label>
+              <input type="text" id="userFormName" class="form-input" style="padding-left: 14px;" required>
+            </div>
+            <div class="form-group">
+              <label for="userFormEmail">Email Perusahaan</label>
+              <input type="email" id="userFormEmail" class="form-input" style="padding-left: 14px;" required>
+            </div>
+          </div>
+          
+          <div class="user-form-grid">
+            <div class="form-group">
+              <label for="userFormUsername">Username</label>
+              <input type="text" id="userFormUsername" class="form-input" style="padding-left: 14px;" required>
+            </div>
+            <div class="form-group">
+              <label for="userFormPassword">Password</label>
+              <input type="password" id="userFormPassword" class="form-input" style="padding-left: 14px;" required>
+            </div>
+          </div>
+
+          <div class="user-form-grid">
+            <div class="form-group">
+              <label for="userFormRole">Hak Akses (Role)</label>
+              <select id="userFormRole" class="form-input" style="padding-left: 14px;" required>
+                <option value="Karyawan">Karyawan (Staf Lapangan / Kantor)</option>
+                <option value="Manager">Manager / Kepala Divisi</option>
+                <option value="Admin">Administrator Sistem</option>
+                <option value="Magang/PKL">Magang / PKL (Akses Terbatas)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="userFormDivision">Divisi / Penempatan</label>
+              <input type="text" id="userFormDivision" class="form-input" style="padding-left: 14px;" placeholder="Contoh: Operasional Lapangan" required>
+            </div>
+          </div>
+
+          <div class="user-form-grid">
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="userFormPhone">No HP / WhatsApp</label>
+              <input type="text" id="userFormPhone" class="form-input" style="padding-left: 14px;" placeholder="0812-xxxx-xxxx" required>
+            </div>
+            <div class="form-group" style="margin-bottom: 0;">
+              <label for="userFormStatus">Status Akun</label>
+              <select id="userFormStatus" class="form-input" style="padding-left: 14px;" required>
+                <option value="Active">Aktif</option>
+                <option value="Inactive">Nonaktif</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeUserModal()">Batal</button>
+          <button type="submit" class="btn-primary" style="width: auto; padding: 10px 24px;">Simpan Akun</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. SELFIE LIGHTBOX VIEW MODAL -->
+  <div class="modal-overlay" id="lightboxModal" onclick="closeLightboxModal()">
+    <div style="position: relative; max-width: 480px; width: 100%; border-radius: var(--radius-md); overflow: hidden; border: 2px solid var(--border-color);" onclick="event.stopPropagation()">
+      <img id="lightboxImg" src="" alt="Watermarked Selfie" style="width: 100%; height: auto; display: block; background: #000;">
+      <button class="btn-secondary" style="position: absolute; top: 10px; right: 10px; padding: 6px 12px; background: rgba(0,0,0,0.6); color: #fff; border-color: rgba(255,255,255,0.2);" onclick="closeLightboxModal()">Tutup</button>
+    </div>
+  </div>
+
+  <!-- ================= JAVASCRIPT LIBS & SCRIPTS ================= -->
+  
+  <!-- Leaflet JS for maps -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" 
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  
+  <!-- SheetJS (XLSX) library -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  
+  <!-- jsPDF library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  
+  <!-- Custom Application Scripts -->
+  <script src="mockData.js"></script>
+  <script src="app.js"></script>
+  
+</body>
+</html>
